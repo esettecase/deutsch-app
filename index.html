@@ -116,11 +116,11 @@ input.b.bad{border-bottom-color:var(--bad);background:var(--badbg)}
 .opt.bad{border-color:var(--bad);background:var(--badbg)}
 select{min-height:44px;border:2px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--bg);max-width:100%;margin-top:6px}
 .build{min-height:52px;border:2px dashed var(--line);border-radius:12px;padding:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
-.build:empty::before{content:"Tippen Sie die Wörter in der richtigen Reihenfolge an.";color:var(--mute);font-size:15px;padding:4px}
+.build:empty::before{content:"Tippen Sie die Wörter und das Satzzeichen in der richtigen Reihenfolge an.";color:var(--mute);font-size:15px;padding:4px}
 .build.ok{border-color:var(--ok);border-style:solid;background:var(--okbg)}
 .build.bad{border-color:var(--bad);border-style:solid;background:var(--badbg)}
 .bank{display:flex;flex-wrap:wrap;gap:6px}
-.tile-w{border:0;border-radius:10px;padding:8px 12px;min-height:44px;background:var(--c);color:#fff;font-weight:700;cursor:pointer;box-shadow:0 2px 0 color-mix(in srgb,var(--c) 60%,#000)}
+.tile-w{min-width:44px;border:0;border-radius:10px;padding:8px 12px;min-height:44px;background:var(--c);color:#fff;font-weight:700;cursor:pointer;box-shadow:0 2px 0 color-mix(in srgb,var(--c) 60%,#000)}
 .tile-w.used{background:transparent;color:transparent;box-shadow:none;outline:2px dashed var(--line);outline-offset:-2px;cursor:default}
 .build .tile-w{background:var(--bg);color:var(--ink);border:2px solid var(--c);box-shadow:none}
 .ord{display:grid;gap:8px;margin:14px 0}
@@ -182,6 +182,8 @@ const KIND = { gap: 'Lücken', sent: 'Sätze', tiles: 'Wörter ordnen', rf: 'Ric
   mc: 'Auswählen', table: 'Tabelle', fix: 'Fehler korrigieren', rfn: 'Richtig, falsch, nicht im Text' };
 
 function instrOf(e) { return e.kind === 'tiles' && e.instr.includes('✓') ? 'Ist der Satz richtig? Bauen Sie ihn mit den Wörtern richtig (auch wenn er schon stimmt).' : e.instr; }
+function punctOf(it) { const m = String(it.a[0]).trim().match(/[.?!]$/); return m ? m[0] : ''; }
+function allLabels(it) { const p = punctOf(it); return p ? [...tileLabels(it), p] : tileLabels(it); }
 function tileLabels(it) {
   const ans = norm(it.a[0]);
   const lo = ans.toLowerCase();
@@ -312,7 +314,7 @@ function itemHtml(it, i, ex) {
     case 'sent': return `<li id="${id}"><div class="p">${it.p}</div>${blankInput(id + 'b0', it.a, '')
       .replace('class="b', 'class="b wide')}<div class="fbw"></div></li>`;
     case 'tiles': return `<li id="${id}"><div class="p">${it.p}</div><div class="build" id="${id}build"></div>
-      <div class="bank" id="${id}bank">${tileLabels(it).map((t, j) => `<button class="tile-w" data-j="${j}">${esc(t)}</button>`).join('')}</div><div class="fbw"></div></li>`;
+      <div class="bank" id="${id}bank">${allLabels(it).map((t, j) => `<button class="tile-w" data-j="${j}">${esc(t)}</button>`).join('')}</div><div class="fbw"></div></li>`;
     case 'choice': {
       const p = it.p ? `<div class="p">${it.p}</div>` : '';
       if (it.select) return `<li id="${id}">${p}<select id="${id}sel" aria-label="Antwort"><option value="">– wählen –</option>${it.opts.map(o => `<option>${esc(o)}</option>`).join('')}</select><div class="fbw"></div></li>`;
@@ -360,7 +362,7 @@ function viewExercise(c, e) {
       });
     } else if (it.k === 'tiles') {
       const build = $('#' + id + 'build'), bank = $('#' + id + 'bank');
-      const sel = A[id] || (A[id] = []); const lab = tileLabels(it);
+      const sel = A[id] || (A[id] = []); const lab = allLabels(it);
       const draw = () => {
         build.innerHTML = sel.map((j, q) => `<button class="tile-w" data-j="${j}">${esc(q ? lab[j] : cap(lab[j]))}</button>`).join('');
         bank.querySelectorAll('.tile-w').forEach(b => b.classList.toggle('used', sel.includes(+b.dataset.j)));
@@ -444,8 +446,10 @@ function check(c, e, A) {
       fb(el, ok, it.show || it.a[0], ok ? (m.ok && !m.caseOk ? 'Achten Sie auf Gross- und Kleinschreibung.' : '') : (same ? ' · Sie haben den Satz nicht geändert.' : inp.value.trim() ? '<button data-self="' + id + '">Meine Antwort stimmt auch</button>' : ''), it.why);
     } else if (it.k === 'tiles') {
       tot++;
-      const v = (A[id] || []).map(j => it.tiles[j]).join(' ');
-      const m = matchAlt(v, it.a, true); const build = document.getElementById(id + 'build');
+      const P = punctOf(it), sel = A[id] || [];
+      const v = sel.map(j => j < it.tiles.length ? it.tiles[j] : P).join(' ');
+      const m = matchAlt(v, it.a, true);
+      if (P && sel[sel.length - 1] !== it.tiles.length) m.ok = false; const build = document.getElementById(id + 'build');
       build.classList.toggle('ok', m.ok); build.classList.toggle('bad', !m.ok);
       if (m.ok) got++; else wrong.push(i);
       fb(el, m.ok, it.a[0]);
